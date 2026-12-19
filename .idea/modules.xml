@@ -3,6 +3,7 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/ai-self-assistance.iml" filepath="$PROJECT_DIR$/.idea/ai-self-assistance.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/ai-self-assistance@1.iml" filepath="$PROJECT_DIR$/.idea/ai-self-assistance@1.iml" />
       <module fileurl="file://$PROJECT_DIR$/.idea/gyp-next.iml" filepath="$PROJECT_DIR$/.idea/gyp-next.iml" />
       <module fileurl="file://$PROJECT_DIR$/.idea/personal-ai-assistant-api.iml" filepath="$PROJECT_DIR$/.idea/personal-ai-assistant-api.iml" />
     </modules>

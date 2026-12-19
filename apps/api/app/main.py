@@ -31,7 +31,7 @@ is_desktop = os.environ.get("PERSONAL_AI_DESKTOP") == "1"
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    has_chat_key = bool(settings.nvidia_api_key)
+    has_chat_key = bool(settings.all_nvidia_api_keys)
     application.state.llm_client = create_llm_client() if has_chat_key else None
     try:
         yield
@@ -152,7 +152,7 @@ async def security_middleware(request: Request, call_next):
                 return no_store(JSONResponse(status_code=429, content={"detail": "Too many authentication attempts. Wait one minute and retry."}))
             attempts.append(now)
 
-    if request.url.path in {"/voice/voices", "/voice/transcribe", "/voice/synthesize", "/voice/cleanup"}:
+    if request.url.path in {"/voice/voices", "/voice/transcribe", "/voice/synthesize", "/voice/cleanup", "/voice/reply"}:
         user_key, ip_key = request_identity(request)
         rate_key = hashlib.sha256(user_key.encode("utf-8")).hexdigest() if user_key.startswith("user:") else ip_key
         now = time.monotonic()
@@ -174,7 +174,8 @@ async def security_middleware(request: Request, call_next):
     if request.method == "POST":
         user_key, ip_key = request_identity(request)
         path = request.url.path
-        if path.startswith("/conversations/") and path.endswith(("/messages", "/regenerate")):
+        if (path == "/voice/reply" or (path.startswith("/conversations/") and path.endswith(("/messages", "/regenerate")))
+                or (path.startswith("/call-sessions/") and path.endswith("/assist"))):
             limits = (
                 (f"chat-minute:{user_key}", _max_chat_requests_per_minute, 60, "Chat limit reached. Wait before sending another message."),
                 (f"chat-day:{user_key}", _max_chat_requests_per_day, 86_400, "Daily chat limit reached. Try again tomorrow."),

@@ -21,9 +21,9 @@ apps/desktop/release/Personal-AI-Assistant-Setup-0.1.0.exe
 
 ## First run and NVIDIA key
 
-Install and open **Personal AI Assistant**. Use **Settings → NVIDIA API key…** to save a key. The app encrypts the key using Electron's Windows secure storage and restarts its API service after saving. The key is never bundled into the executable or written to the repository `.env` file.
+Install and open **Personal AI Assistant**. Use **Settings → AI provider keys…** to save up to 10 keys per platform, one per line. NVIDIA, OpenAI, Google Gemini, FreeLLMAPI, and OmniRoute are supported. The app encrypts them using Electron's Windows secure storage and restarts its API service after saving. Keys are never bundled into the executable or written to the repository `.env` file.
 
-The packaged API receives `NVIDIA_API_KEY`, `NVIDIA_BASE_URL` (default `https://integrate.api.nvidia.com/v1`), and `NVIDIA_MODEL` (default `meta/muse-glimmer-30b`). Use the `NVIDIA_BASE_URL` spelling. NVIDIA chat requests require a model ID available to your account; `auto` is not a model ID, so the desktop launcher falls back to the configured NVIDIA default when `NVIDIA_MODEL=auto` is inherited from Windows.
+The packaged API accepts provider-specific keys and lists available models under provider-prefixed IDs. OmniRoute defaults to its local OpenAI-compatible endpoint at `http://127.0.0.1:20128/v1`; change `OMNIROUTE_BASE_URL` in the API environment if your OmniRoute instance uses another HTTPS or loopback address.
 
 App data (SQLite database, encrypted credentials, and logs) is stored in the Windows user profile's Electron app-data directory. Use **Help → Open app data folder** to find it.
 

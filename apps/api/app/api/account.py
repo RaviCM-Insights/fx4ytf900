@@ -2,10 +2,11 @@ from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import delete, select
 
 from app.api.auth import CSRF_COOKIE, SESSION_COOKIE
+from app.api.call_sessions import CallDetail
 from app.core.config import settings
 from app.core.dependencies import CurrentUser, Database
 from app.core.security import verify_password
-from app.db.models import AuditLog, Conversation, Document, Memory, Message
+from app.db.models import AuditLog, CallSession, Conversation, Document, Memory, Message
 from app.schemas import DeleteAccountInput
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -25,6 +26,8 @@ def export_account(user: CurrentUser, db: Database) -> dict:
         "preferences": user.preferences,
         "conversations": [{"id": row.id, "title": row.title, "created_at": row.created_at.isoformat()} for row in conversations],
         "messages": messages,
+        "call_sessions": [CallDetail.model_validate(row).model_dump(mode="json") for row in
+                          db.scalars(select(CallSession).where(CallSession.user_id == user.id))],
         "memories": [{"id": row.id, "content": row.content, "source": row.source, "created_at": row.created_at.isoformat()} for row in memories],
         "documents": [{"id": row.id, "filename": row.filename, "content": row.content, "created_at": row.created_at.isoformat()} for row in documents],
     }

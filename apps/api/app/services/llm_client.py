@@ -36,7 +36,8 @@ def create_tls_context() -> ssl.SSLContext:
 
 
 def create_llm_client() -> AsyncOpenAI:
-    api_key = settings.nvidia_api_key
+    api_keys = settings.all_nvidia_api_keys
+    api_key = api_keys[0] if api_keys else None
 
     if not api_key:
         raise RuntimeError("Set NVIDIA_API_KEY in the API environment.")

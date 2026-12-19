@@ -3,6 +3,7 @@
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import { Icon } from "@/components/icon";
 import { api } from "@/lib/api";
 import type { Memory } from "@/types";
 
@@ -52,11 +53,11 @@ export function MemoryPanel() {
 
   return (
     <section className="content-page">
-      <div className="page-heading"><div><p className="eyebrow">ONLY WHAT YOU APPROVE</p><h1>Memories</h1><p className="page-description">Small facts and preferences your assistant can use in future conversations. Nothing is saved automatically.</p></div><div className="heading-orb">✳</div></div>
+      <div className="page-heading"><div><h1>Memories</h1><p className="page-description">Small facts and preferences your assistant can use in future conversations. Nothing is saved automatically.</p></div><div className="heading-orb"><Icon name="bookmark" size={27} /></div></div>
       {error && <div className="notice notice-error" role="alert">{error}</div>}
       <div className="content-grid memory-grid">
         <form className="panel add-memory" onSubmit={addMemory}>
-          <div className="panel-heading"><div className="panel-icon lavender">✳</div><div><h2>Add a memory</h2><p>Keep it useful and avoid sensitive details.</p></div></div>
+          <div className="panel-heading"><div className="panel-icon lavender"><Icon name="bookmark" /></div><div><h2>Add a memory</h2><p>Keep it useful and avoid sensitive details.</p></div></div>
           <label htmlFor="memory-content">What should your assistant remember?</label>
           <textarea id="memory-content" rows={5} maxLength={2000} placeholder="For example: I prefer concise explanations with examples." value={content} onChange={(event) => setContent(event.target.value)} required />
           <label htmlFor="memory-source">Source <span className="optional">optional</span></label>
@@ -65,19 +66,19 @@ export function MemoryPanel() {
         </form>
         <div className="panel memory-list-panel">
           <div className="panel-heading list-heading"><div><h2>Your saved memories</h2><p>{rows.length} {rows.length === 1 ? "memory" : "memories"}</p></div><span className="count-badge">{rows.length}</span></div>
-          {rows.length === 0 ? <div className="empty-state small-empty"><div>✳</div><strong>A clean slate</strong><p>Add a preference or fact when you want it carried into a future chat.</p></div> : <div className="memory-list">
+          {rows.length === 0 ? <div className="empty-state small-empty"><div><Icon name="bookmark" size={21} /></div><strong>No saved memories</strong><p>Add a preference or fact when you want it carried into a future chat.</p></div> : <div className="memory-list">
             {rows.map((memory) => <article className="memory-card" key={memory.id}>
-              <div className="memory-card-mark">✳</div>
+              <div className="memory-card-mark"><Icon name="bookmark" size={16} /></div>
               <div className="memory-card-main">
                 {editingId === memory.id ? <div className="edit-memory"><textarea aria-label="Edit memory" value={editingContent} onChange={(event) => setEditingContent(event.target.value)} rows={3} /><div><button type="button" className="text-button" onClick={() => setEditingId(null)}>Cancel</button><button type="button" className="button button-small button-primary" onClick={() => void saveEdit(memory.id)}>Save</button></div></div> : <p>{memory.content}</p>}
                 <div className="memory-meta"><span>{memory.source || "Added by you"}</span><span>Saved {new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(memory.created_at))}</span></div>
               </div>
-              <div className="memory-actions"><button type="button" aria-label="Edit memory" title="Edit memory" onClick={() => { setEditingId(memory.id); setEditingContent(memory.content); }}>✎</button><button type="button" aria-label="Delete memory" title="Delete memory" onClick={() => void remove(memory.id)}>×</button></div>
+              <div className="memory-actions"><button type="button" aria-label="Edit memory" title="Edit memory" onClick={() => { setEditingId(memory.id); setEditingContent(memory.content); }}><Icon name="pen" size={15} /></button><button type="button" aria-label="Delete memory" title="Delete memory" onClick={() => void remove(memory.id)}><Icon name="trash" size={15} /></button></div>
             </article>)}
           </div>}
         </div>
       </div>
-      <div className="privacy-note"><span>⌑</span><p><strong>Your control, always.</strong> Memories are included only when they seem relevant. Review or remove them at any time.</p></div>
+      <div className="privacy-note"><Icon name="shield" /><p>You can edit or remove a saved memory at any time.</p></div>
     </section>
   );
 }

@@ -6,7 +6,7 @@ A private assistant workspace with persistent conversations, user-approved memor
 
 - Email/password accounts with Argon2 hashing, signed HTTP-only session cookies, CSRF checks, explicit CORS, per-process auth throttling, and an email-based password reset flow.
 - Browser requests use the same-origin `/api` proxy by default; logout invalidates copied sessions, and account deletion requires password re-entry.
-- Optional voice input and spoken assistant replies use NVIDIA multilingual speech endpoints. Microphone recordings require an explicit click, are not stored by this app, and are sent to NVIDIA for transcription.
+- Voice Assistant has its own page at `/voice` for dictation, spoken questions, and voice history. Conversations at `/` handles typed messages and document attachments.
 - The Windows desktop build also has a separate background wake-phrase assistant for local file and document tasks. It uses Windows speech and a locally installed Ollama model; move, rename, and delete actions require spoken confirmation.
 - User-scoped conversations and streaming text responses through NVIDIA hosted NIM Chat Completions.
 - Memories are saved only when a user adds them; they can be reviewed, edited, and deleted.
@@ -35,7 +35,7 @@ From the repository root in PowerShell:
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and set a unique random `SECRET_KEY` (at least 32 characters). `POSTGRES_PASSWORD=assistant` is a local development default; production requires a random database password of at least 24 characters. Add the NVIDIA key to the server-only `NVIDIA_API_KEY`; do not put it in the web app environment. Keep `APP_ENV=development` for a local run.
+Edit `.env` and set a unique random `SECRET_KEY` (at least 32 characters). `POSTGRES_PASSWORD=assistant` is a local development default; production requires a random database password of at least 24 characters. Add credentials to server-only `NVIDIA_API_KEYS`, `OPENAI_API_KEYS`, `GOOGLE_API_KEYS`, `FREELLMAPI_API_KEYS`, and/or `OMNIROUTE_API_KEYS` (semicolon-separated pools; singular variables remain supported); do not put them in the web app environment. Keep `APP_ENV=development` for a local run.
 
 To enable **Forgot password**, configure `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL` in the root `.env`. The app sends through authenticated STARTTLS by default on port 587; use `SMTP_USE_SSL=true` and `SMTP_STARTTLS=false` for an implicit-TLS relay. Set `APP_PUBLIC_URL` to the exact app origin used in reset emails. Password reset stays unavailable until mail delivery is configured; the API returns a setup error without checking whether the entered email belongs to an account.
 
@@ -43,7 +43,7 @@ To enable **Forgot password**, configure `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PAS
 docker compose up --build
 ```
 
-Compose starts PostgreSQL, applies Alembic migrations, then starts FastAPI and Next.js. Open [http://localhost:3000](http://localhost:3000), create an account, and choose Settings & tools to inspect the models available to the configured API key. The API is available at [http://localhost:8000/docs](http://localhost:8000/docs). The browser uses a same-origin `/api` rewrite to the API container.
+Compose starts PostgreSQL, applies Alembic migrations, then starts FastAPI and Next.js. Open [http://localhost:3001](http://localhost:3001), create an account, and choose Settings & tools to inspect the models available to the configured API key. The API is available at [http://localhost:8000/docs](http://localhost:8000/docs). The browser uses a same-origin `/api` rewrite to the API container.
 
 Stop the services and keep the database volume:
 
@@ -85,6 +85,8 @@ npm ci
 npm run dev
 ```
 
+The web app runs at [http://localhost:3001](http://localhost:3001) in development and production.
+
 The root `.env` is read by the API. In local development, the browser calls the same-origin `/api` proxy, which forwards to `API_INTERNAL_URL`; this avoids direct browser-to-API CORS configuration. Do not put the NVIDIA key in `apps/web/.env.local`.
 
 ## Environment variables
@@ -95,19 +97,21 @@ The root `.env` is read by the API. In local development, the browser calls the 
 | `SECRET_KEY` | Signs session tokens; use a unique random value of 32+ characters | Development placeholder |
 | `POSTGRES_PASSWORD` | Password used by the Compose PostgreSQL service and API connection; use a random hex value outside local development | `assistant` (development only) |
 | `DATABASE_URL` | SQLAlchemy connection URL | Local PostgreSQL URL |
-| `APP_PUBLIC_URL` | Trusted app origin used to build reset links; never derived from request headers | `http://localhost:3000` |
+| `APP_PUBLIC_URL` | Trusted app origin used to build reset links; never derived from request headers | `http://localhost:3001` |
 | `PASSWORD_RESET_TOKEN_TTL_MINUTES` | Lifetime of a password-reset link | `30` |
 | `SMTP_HOST` / `SMTP_PORT` | Outbound mail relay | unset / `587` |
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | Authenticated SMTP credentials, stored only in the API environment | unset |
 | `SMTP_FROM_EMAIL` | Sender address for password reset and password-change notices | unset |
 | `SMTP_STARTTLS` / `SMTP_USE_SSL` | Select authenticated TLS mode; enable exactly one | `true` / `false` |
 | `SMTP_TIMEOUT_SECONDS` | SMTP connection and delivery timeout | `10` |
-| `NVIDIA_API_KEY` | Server-only NVIDIA API credential | unset |
+| `NVIDIA_API_KEY(S)`, `OPENAI_API_KEY(S)`, `GOOGLE_API_KEY(S)`, `FREELLMAPI_API_KEY(S)`, `OMNIROUTE_API_KEY(S)` | Server-only keys; plural variables accept up to 10 semicolon-separated keys each. Models are listed by provider and account | unset |
+| `FREELLMAPI_BASE_URL` | OpenAI-compatible FreeLLMAPI endpoint; defaults to local service | `http://127.0.0.1:31415/v1` |
+| `OMNIROUTE_BASE_URL` | OpenAI-compatible OmniRoute gateway | `http://127.0.0.1:20128/v1` |
 | `NVIDIA_BASE_URL` | NVIDIA API base URL | `https://integrate.api.nvidia.com/v1` |
 | `NVIDIA_MODEL` | Default NVIDIA model ID; Settings & tools can choose another available model | `meta/muse-glimmer-30b` |
 | `NVIDIA_ASR_URL` | NVIDIA hosted multilingual speech-to-text endpoint | NVIDIA Parakeet RNNT endpoint |
 | `NVIDIA_TTS_BASE_URL` | NVIDIA hosted multilingual speech synthesis endpoint base | NVIDIA Magpie TTS endpoint |
-| `API_CORS_ORIGINS` | Comma-separated explicit browser origins (a JSON string list is also accepted); wildcard origins are rejected | `http://localhost:3000` |
+| `API_CORS_ORIGINS` | Comma-separated explicit browser origins (a JSON string list is also accepted); wildcard origins are rejected | `http://localhost:3001,http://127.0.0.1:3001` |
 | `API_ALLOWED_HOSTS` | Exact API Host header allowlist; no wildcard hosts | `localhost,127.0.0.1,api,testserver` |
 | `AUTH_COOKIE_SECURE` | Set secure cookies; must be `true` in production (uses `__Host-` cookie names) | `false` |
 | `AUTH_COOKIE_SAMESITE` | Cookie cross-site policy; production requires `strict` | `lax` |
@@ -147,17 +151,35 @@ npm run build
 
 The backend test suite uses an isolated in-memory SQLite database. Before release, also run migrations and tests against the same PostgreSQL major version used in deployment.
 
+## Call Sessions
+
+Open **Call Sessions** in the sidebar or visit `/call-sessions`. Choose **Create session**, enter a role or topic, and select **Interview**, **Regular**, or **Mock**. Choose **Start session** when you are ready. Mock sessions can generate practice questions and feedback.
+
+Use **Microphone** for your voice or **Share tab** for a browser call. Select the call tab and enable audio in the browser's share dialog. Audio capture needs HTTPS or localhost and uses the configured speech service. **Get answer** uses your typed question or the latest captured speech. Use **Chat** for a follow-up. **Screenshot** captures a frame from a surface you select. **Attach screenshot** accepts an image from your device. Image answers require a vision-capable model.
+
+**End session** moves the call to **Past sessions**. With **Save transcript** enabled, you can reopen and download the transcript. With it turned off, you can download the current transcript before leaving. The application stores session details for both modes. Audio and screenshot files are processed without being saved to the session database.
+
+For an existing installation, run `python -m alembic upgrade head` from `apps/api` before opening Call Sessions.
+
+## Document generation
+
+Open **Quick Tools** in the conversation workspace. **PDF Generation**, **Word Generation**, and **Google Sheets** create documents through the signed-in account's selected AI model. Include the intended audience, required sections, all source facts, numbers, and constraints in the prompt.
+
+Word output downloads as an editable `.docx`. PDF output opens the browser's print dialog, where you can choose **Save as PDF**. Spreadsheet output downloads as `.xlsx`, with formatted headers, filters, frozen top rows, and separate overview and assumptions sheets. To open it in Google Sheets, download the workbook, open Google Sheets, then choose **File → Import → Upload**. This local import needs no Google account connection in the app.
+
+Generated previews and export files are not added to conversation history. Exported spreadsheet text is stored as text cells.
+
 ## Voice features
 
-In Conversations, select **Record voice** to record up to 30 seconds. NVIDIA detects the spoken language and returns a transcript in the composer; review and edit it before sending. Choose **Speak replies in** to select an available language and voice, then use **Listen** below an assistant reply. Playback can be stopped at any time.
+Open **Voice Assistant** in the sidebar or visit `/voice`. Choose **Dictation** to transcribe, edit, copy, or save your words. Choose **Conversation** to ask a spoken question. Follow-up questions use the last five answered voice turns. This browser keeps up to 50 voice history entries for your signed-in account. **Clear history** clears those entries and the voice draft.
 
-Speech features use the configured `NVIDIA_API_KEY` and NVIDIA endpoint URLs. The documented Parakeet RNNT endpoint supports 25 languages and the Magpie Multilingual voice endpoint supports 12, so this is broad multilingual support rather than every language in existence. The app loads voices from the configured endpoint. Microphone audio is sent to NVIDIA only after recording stops and is not saved by this app. Review NVIDIA's data handling before recording sensitive content.
+**Start live listening** uses the browser’s speech recognizer. **Finish listening** processes what you said. **Record, then transcribe** captures up to 30 seconds, downloads a WAV copy, and sends the recording to the configured NVIDIA transcription service. Choose a language, voice, and playback speed under **Reply language and voice**. **Stop voice assistant** cancels the current activity. Leaving the voice page also releases the microphone and stops playback.
 
 ### Background desktop assistant
 
 The Windows desktop build also includes a separate background assistant for file and document tasks. It uses the English (United States) Windows recognizer for the wake phrase and spoken replies, and a local Ollama model to understand requests. Its local file actions are limited to Documents, Desktop, and Downloads; move, rename, and delete require spoken confirmation.
 
-Install Ollama and run ollama pull qwen3:1.7b to enable the assistant. The existing Record voice and Listen controls still use the NVIDIA speech endpoints described above. See [the desktop guide](apps/desktop/README.md) for setup and supported actions.
+Install Ollama and run `ollama pull qwen3:1.7b` to enable the background assistant. The web Voice Assistant uses the speech services described above. See [the desktop guide](apps/desktop/README.md) for setup and supported actions.
 
 ## API endpoints
 
@@ -172,7 +194,7 @@ All private routes require the session cookie. Mutating requests require the CSR
 | Knowledge | `GET/POST /documents`, `POST /documents/search`, `POST /documents/{id}/reindex`, `DELETE /documents/{id}` |
 | Settings | `GET/PUT /settings`, `GET /settings/models` |
 | Tools | `GET /tools`, `POST /tools/{name}` |
-| Voice | `GET /voice/voices`, `POST /voice/transcribe`, `POST /voice/synthesize` |
+| Voice | `GET /voice/voices`, `POST /voice/transcribe`, `POST /voice/cleanup`, `POST /voice/reply`, `POST /voice/synthesize` |
 | Account data | `GET /account/export`, `DELETE /account` |
 
 FastAPI's OpenAPI page is available at `/docs` in development and is disabled in production.

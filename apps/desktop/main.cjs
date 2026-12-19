@@ -22,7 +22,7 @@ let localAssistant;
 let voiceStatus = "starting";
 let backendPort;
 let webPort;
-let appSecrets = { secretKey: crypto.randomBytes(48).toString("hex"), apiKey: "" };
+let appSecrets = { secretKey: crypto.randomBytes(48).toString("hex"), apiKey: "", apiKeys: [], providerKeys: {} };
 let logPath;
 
 function appendLog(label, chunk) {
@@ -133,6 +133,18 @@ function loadSecrets() {
     const parsed = JSON.parse(safeStorage.decryptString(fs.readFileSync(filePath)));
     if (typeof parsed.secretKey === "string" && parsed.secretKey.length >= 32) appSecrets.secretKey = parsed.secretKey;
     if (typeof parsed.apiKey === "string") appSecrets.apiKey = parsed.apiKey;
+    if (Array.isArray(parsed.apiKeys)) {
+      appSecrets.apiKeys = [...new Set(parsed.apiKeys.filter((key) => typeof key === "string").map((key) => key.trim()).filter(Boolean))].slice(0, 10);
+    }
+    if (appSecrets.apiKey && !appSecrets.apiKeys.includes(appSecrets.apiKey)) appSecrets.apiKeys.unshift(appSecrets.apiKey);
+    appSecrets.apiKeys = appSecrets.apiKeys.slice(0, 10);
+    if (parsed.providerKeys && typeof parsed.providerKeys === "object" && !Array.isArray(parsed.providerKeys)) {
+      for (const provider of ["nvidia", "openai", "google", "freellmapi", "omniroute"]) {
+        const keys = parsed.providerKeys[provider];
+        if (Array.isArray(keys)) appSecrets.providerKeys[provider] = [...new Set(keys.filter((key) => typeof key === "string").map((key) => key.trim()).filter(Boolean))].slice(0, 10);
+      }
+    }
+    if (!appSecrets.providerKeys.nvidia?.length && appSecrets.apiKeys.length) appSecrets.providerKeys.nvidia = appSecrets.apiKeys;
   } catch (error) {
     if (error.code !== "ENOENT") appendLog("desktop", "Encrypted credential data could not be read; creating a new local signing key.");
   }
@@ -202,6 +214,15 @@ function apiEnvironment() {
   const userData = app.getPath("userData");
   const databasePath = path.join(userData, "assistant.db").replace(/\\/g, "/");
   const configuredModel = process.env.NVIDIA_MODEL?.trim();
+  const providerKeys = (provider, pluralEnv, singleEnv) => {
+    const saved = appSecrets.providerKeys[provider] || (provider === "nvidia" ? appSecrets.apiKeys : []);
+    return saved.length ? saved : (process.env[pluralEnv] || process.env[singleEnv] || "").split(/[\r\n;,]+/).map((key) => key.trim()).filter(Boolean).slice(0, 10);
+  };
+  const nvidiaKeys = providerKeys("nvidia", "NVIDIA_API_KEYS", "NVIDIA_API_KEY");
+  const openaiKeys = providerKeys("openai", "OPENAI_API_KEYS", "OPENAI_API_KEY");
+  const googleKeys = providerKeys("google", "GOOGLE_API_KEYS", "GOOGLE_API_KEY");
+  const freeLlmKeys = providerKeys("freellmapi", "FREELLMAPI_API_KEYS", "FREELLMAPI_API_KEY");
+  const omniRouteKeys = providerKeys("omniroute", "OMNIROUTE_API_KEYS", "OMNIROUTE_API_KEY");
   return {
     ...windowsRuntimeEnvironment(),
     PERSONAL_AI_DESKTOP: "1",
@@ -214,7 +235,20 @@ function apiEnvironment() {
     AUTH_COOKIE_SECURE: "false",
     AUTH_COOKIE_SAMESITE: "lax",
     PORT: String(backendPort),
-    NVIDIA_API_KEY: appSecrets.apiKey || process.env.NVIDIA_API_KEY || "",
+    NVIDIA_API_KEY: nvidiaKeys[0] || "",
+    NVIDIA_API_KEYS: nvidiaKeys.join("\n"),
+    OPENAI_API_KEY: openaiKeys[0] || "",
+    OPENAI_API_KEYS: openaiKeys.join("\n"),
+    GOOGLE_API_KEY: googleKeys[0] || "",
+    GOOGLE_API_KEYS: googleKeys.join("\n"),
+    FREELLMAPI_API_KEY: freeLlmKeys[0] || "",
+    FREELLMAPI_API_KEYS: freeLlmKeys.join("\n"),
+    OMNIROUTE_API_KEY: omniRouteKeys[0] || "",
+    OMNIROUTE_API_KEYS: omniRouteKeys.join("\n"),
+    OPENAI_BASE_URL: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1",
+    GOOGLE_BASE_URL: process.env.GOOGLE_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai/",
+    FREELLMAPI_BASE_URL: process.env.FREELLMAPI_BASE_URL || "http://127.0.0.1:31415/v1",
+    OMNIROUTE_BASE_URL: process.env.OMNIROUTE_BASE_URL || "http://127.0.0.1:20128/v1",
     NVIDIA_BASE_URL: process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1",
     NVIDIA_MODEL: configuredModel && configuredModel.toLowerCase() !== "auto"
       ? configuredModel
@@ -309,9 +343,11 @@ function createSettingsWindow() {
     return;
   }
   settingsWindow = new BrowserWindow({
-    width: 500,
-    height: 390,
-    resizable: false,
+    width: 620,
+    height: 900,
+    minWidth: 540,
+    minHeight: 640,
+    resizable: true,
     title: "AI provider settings",
     parent: mainWindow,
     modal: false,
@@ -343,7 +379,7 @@ function installMenu() {
     {
       label: "Settings",
       submenu: [
-        { label: "NVIDIA API key…", click: createSettingsWindow },
+        { label: "AI provider keys…", click: createSettingsWindow },
         { type: "separator" },
         { role: "quit" },
       ],
@@ -401,19 +437,30 @@ function createMainWindow() {
 
 ipcMain.handle("desktop:key-status", () => ({
   available: safeStorage.isEncryptionAvailable(),
-  configured: Boolean(appSecrets.apiKey || process.env.NVIDIA_API_KEY),
+  configured: Object.values(appSecrets.providerKeys).some((keys) => keys.length > 0)
+    || Boolean(process.env.NVIDIA_API_KEYS || process.env.NVIDIA_API_KEY || process.env.OPENAI_API_KEYS || process.env.OPENAI_API_KEY || process.env.GOOGLE_API_KEYS || process.env.GOOGLE_API_KEY || process.env.FREELLMAPI_API_KEYS || process.env.FREELLMAPI_API_KEY || process.env.OMNIROUTE_API_KEYS || process.env.OMNIROUTE_API_KEY),
+  count: Object.values(appSecrets.providerKeys).reduce((total, keys) => total + keys.length, 0),
 }));
 
-ipcMain.handle("desktop:save-key", async (_event, value) => {
-  const apiKey = typeof value === "string" ? value.trim() : "";
-  if (!apiKey || apiKey.length > 4_096 || /[\r\n\0]/.test(apiKey)) {
-    return { ok: false, message: "Enter a valid API key." };
+ipcMain.handle("desktop:save-provider-keys", async (_event, value) => {
+  const providerKeys = {};
+  for (const provider of ["nvidia", "openai", "google", "freellmapi", "omniroute"]) {
+    const raw = value && typeof value[provider] === "string" ? value[provider] : "";
+    const keys = [...new Set(raw.split(/[\r\n;,]+/).map((key) => key.trim()).filter(Boolean))];
+    if (keys.length > 10 || keys.some((key) => key.length > 4_096 || /[\0\t ]/.test(key))) {
+      return { ok: false, message: `Enter no more than 10 valid ${provider} API keys, one per line.` };
+    }
+    providerKeys[provider] = keys;
   }
+  if (!Object.values(providerKeys).some((keys) => keys.length)) return { ok: false, message: "Add at least one API key to save." };
   try {
-    appSecrets.apiKey = apiKey;
+    appSecrets.providerKeys = providerKeys;
+    appSecrets.apiKeys = providerKeys.nvidia;
+    appSecrets.apiKey = providerKeys.nvidia[0] || "";
     saveSecrets();
     await restartApi();
-    return { ok: true, message: "Key saved securely. The API service restarted." };
+    const count = Object.values(providerKeys).reduce((total, keys) => total + keys.length, 0);
+    return { ok: true, message: `${count} API key${count === 1 ? "" : "s"} saved securely. The API service restarted.` };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Could not save the API key." };
   }
@@ -422,9 +469,11 @@ ipcMain.handle("desktop:save-key", async (_event, value) => {
 ipcMain.handle("desktop:clear-key", async () => {
   try {
     appSecrets.apiKey = "";
+    appSecrets.apiKeys = [];
+    appSecrets.providerKeys = {};
     saveSecrets();
     await restartApi();
-    return { ok: true, message: "Saved NVIDIA API key removed." };
+    return { ok: true, message: "Saved NVIDIA API keys removed." };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Could not remove the API key." };
   }

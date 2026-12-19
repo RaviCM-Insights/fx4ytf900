@@ -27,7 +27,7 @@ services:
       APP_ENV: ${APP_ENV:-development}
       SECRET_KEY: ${SECRET_KEY:-development-only-change-this-secret-key-123456}
       DATABASE_URL: postgresql+psycopg://assistant:${POSTGRES_PASSWORD:-assistant}@db:5432/personal_assistant
-      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3000}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3001}
       PASSWORD_RESET_TOKEN_TTL_MINUTES: ${PASSWORD_RESET_TOKEN_TTL_MINUTES:-30}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -38,7 +38,7 @@ services:
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-10}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
-      API_CORS_ORIGINS: "${API_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
+      API_CORS_ORIGINS: "${API_CORS_ORIGINS:-http://localhost:3001,http://127.0.0.1:3001}"
       API_ALLOWED_HOSTS: "${API_ALLOWED_HOSTS:-api,localhost,127.0.0.1}"
       FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-172.29.255.3}"
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
@@ -93,7 +93,7 @@ services:
     depends_on:
       - api
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3001:3001"
     networks:
       assistant_private:
         ipv4_address: 172.29.255.3
@@ -105,7 +105,7 @@ services:
     mem_limit: 512m
     cpus: "1.0"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 3

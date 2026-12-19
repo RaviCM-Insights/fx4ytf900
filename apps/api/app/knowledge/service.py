@@ -34,12 +34,21 @@ def chunk_text(content: str) -> list[str]:
     return chunks
 
 
-def add_document(db: Session, user_id: str, filename: str, content: str) -> Document:
+def add_document(
+    db: Session,
+    user_id: str,
+    filename: str,
+    content: str,
+    image_data: bytes | None = None,
+    image_mime_type: str | None = None,
+) -> Document:
     document = Document(
         user_id=user_id,
         filename=filename,
         content=content,
         content_hash=hashlib.sha256(content.encode("utf-8")).hexdigest(),
+        image_data=image_data,
+        image_mime_type=image_mime_type,
     )
     db.add(document)
     db.flush()
@@ -57,7 +66,14 @@ def search_documents(db: Session, user_id: str, query: str, limit: int = 5) -> l
         .where(Document.user_id == user_id)
     ).all()
     ranked = [
-        (rank_text(query, chunk.content), chunk.chunk_index, document.filename, document.id, chunk.content)
+        (
+            (1_000_000 if document.filename.casefold() in query.casefold() else 0)
+            + rank_text(query, chunk.content),
+            chunk.chunk_index,
+            document.filename,
+            document.id,
+            chunk.content,
+        )
         for chunk, document in rows
     ]
     ranked = [item for item in ranked if item[0] > 0]

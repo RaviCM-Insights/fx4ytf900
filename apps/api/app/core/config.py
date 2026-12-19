@@ -25,14 +25,28 @@ class Settings(BaseSettings):
     secret_key: str = "development-only-secret-key-change-before-production-123456"
     database_url: str = "postgresql+psycopg://assistant:assistant@localhost:5432/personal_assistant"
     nvidia_api_key: str | None = None
+    nvidia_api_keys: str | None = Field(default=None, max_length=50_000)
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    openai_api_key: str | None = None
+    openai_api_keys: str | None = Field(default=None, max_length=50_000)
+    openai_base_url: str = "https://api.openai.com/v1"
+    google_api_key: str | None = None
+    google_api_keys: str | None = Field(default=None, max_length=50_000)
+    google_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    freellmapi_api_key: str | None = None
+    freellmapi_api_keys: str | None = Field(default=None, max_length=50_000)
+    freellmapi_base_url: str = "http://127.0.0.1:31415/v1"
+    omniroute_api_key: str | None = None
+    omniroute_api_keys: str | None = Field(default=None, max_length=50_000)
+    omniroute_base_url: str = "http://127.0.0.1:20128/v1"
     nvidia_model: str | None = "meta/muse-glimmer-30b"
+    nvidia_vision_model: str | None = None
     nvidia_asr_url: str = "https://71203149-d3b7-4460-8231-1be2543a1fca.invocation.api.nvcf.nvidia.com/v1/audio/transcriptions"
     nvidia_tts_base_url: str = "https://877104f7-e885-42b9-8de8-f6e4c6303969.invocation.api.nvcf.nvidia.com/v1/audio"
     nvidia_riva_server: str = "grpc.nvcf.nvidia.com:443"
     nvidia_whisper_function_id: str = "b702f636-f60c-4a3d-a6f4-f3568c13bd7d"
     nvidia_asr_language: str = "multi"
-    app_public_url: str = "http://localhost:3000"
+    app_public_url: str = "http://localhost:3001"
     password_reset_token_ttl_minutes: int = Field(default=30, ge=5, le=120)
     smtp_host: str | None = None
     smtp_port: int = Field(default=587, ge=1, le=65_535)
@@ -42,7 +56,9 @@ class Settings(BaseSettings):
     smtp_use_ssl: bool = False
     smtp_starttls: bool = True
     smtp_timeout_seconds: int = Field(default=10, ge=1, le=30)
-    api_cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:3000"])
+    api_cors_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://localhost:3001", "http://127.0.0.1:3001"]
+    )
     api_allowed_hosts: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["localhost", "127.0.0.1", "testserver", "api"]
     )
@@ -64,6 +80,33 @@ class Settings(BaseSettings):
     @property
     def default_model(self) -> str | None:
         return self.nvidia_model
+
+    @property
+    def all_nvidia_api_keys(self) -> list[str]:
+        """Support a key pool while preserving the existing single-key setting."""
+        return self._split_api_keys(self.nvidia_api_keys, self.nvidia_api_key)
+
+    @staticmethod
+    def _split_api_keys(*values: str | None) -> list[str]:
+        keys: list[str] = []
+        for value in values:
+            if not value:
+                continue
+            for key in value.replace("\r", "\n").replace(";", "\n").replace(",", "\n").splitlines():
+                normalized = key.strip()
+                if normalized and normalized not in keys:
+                    keys.append(normalized)
+        return keys[:10]
+
+    @property
+    def llm_provider_configs(self) -> dict[str, tuple[list[str], str]]:
+        return {
+            "NVIDIA": (self.all_nvidia_api_keys, self.nvidia_base_url),
+            "OpenAI": (self._split_api_keys(self.openai_api_keys, self.openai_api_key), self.openai_base_url),
+            "Google": (self._split_api_keys(self.google_api_keys, self.google_api_key), self.google_base_url),
+            "FreeLLMAPI": (self._split_api_keys(self.freellmapi_api_keys, self.freellmapi_api_key), self.freellmapi_base_url),
+            "OmniRoute": (self._split_api_keys(self.omniroute_api_keys, self.omniroute_api_key), self.omniroute_base_url),
+        }
 
     @property
     def password_reset_email_configured(self) -> bool:
@@ -220,6 +263,30 @@ class Settings(BaseSettings):
             allowed_hosts={"integrate.api.nvidia.com"},
             name="NVIDIA_BASE_URL",
         )
+        self._validate_provider_url(self.openai_base_url, {"api.openai.com"}, "OPENAI_BASE_URL")
+        self._validate_provider_url(
+            self.google_base_url,
+            {"generativelanguage.googleapis.com"},
+            "GOOGLE_BASE_URL",
+        )
+        parsed_local_gateway = urlsplit(self.freellmapi_base_url)
+        if not (
+            parsed_local_gateway.scheme == "https"
+            or (
+                parsed_local_gateway.scheme == "http"
+                and parsed_local_gateway.hostname in {"127.0.0.1", "localhost", "::1"}
+            )
+        ):
+            raise ValueError("FREELLMAPI_BASE_URL must use HTTPS or a loopback HTTP address")
+        parsed_omniroute = urlsplit(self.omniroute_base_url)
+        if not (
+            parsed_omniroute.scheme == "https"
+            or (
+                parsed_omniroute.scheme == "http"
+                and parsed_omniroute.hostname in {"127.0.0.1", "localhost", "::1"}
+            )
+        ):
+            raise ValueError("OMNIROUTE_BASE_URL must use HTTPS or a loopback HTTP address")
         self._validate_provider_url(
             self.nvidia_asr_url,
             allowed_hosts=set(),

@@ -3,6 +3,7 @@
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 
+import { Icon } from "@/components/icon";
 import { api } from "@/lib/api";
 import type { AssistantSettings, ToolInfo, User } from "@/types";
 
@@ -12,7 +13,14 @@ const toolLabels: Record<string, { label: string; fields: string[] }> = {
   document_search: { label: "Document search", fields: ["query"] },
 };
 
-export function SettingsPanel({ user, onSignOut, onAccountDeleted }: { user: User; onSignOut: () => void; onAccountDeleted: () => void }) {
+type SettingsPanelProps = {
+  user: User;
+  onSignOut: () => void;
+  onAccountDeleted: () => void;
+  onOpenImageGeneration: () => void;
+};
+
+export function SettingsPanel({ user, onSignOut, onAccountDeleted, onOpenImageGeneration }: SettingsPanelProps) {
   const [settings, setSettings] = useState<AssistantSettings>({ model_id: null, response_style: "clear", timezone: "Asia/Kolkata", enabled_tools: [] });
   const [models, setModels] = useState<string[]>([]);
   const [tools, setTools] = useState<ToolInfo[]>([]);
@@ -111,14 +119,14 @@ export function SettingsPanel({ user, onSignOut, onAccountDeleted }: { user: Use
 
   return (
     <section className="content-page settings-page">
-      <div className="page-heading"><div><p className="eyebrow">MAKE IT YOURS</p><h1>Settings & tools</h1><p className="page-description">Choose how your assistant responds, control its tools, and manage your data.</p></div><div className="heading-orb settings-orb">⚙</div></div>
+      <div className="page-heading"><div><h1>Settings & tools</h1><p className="page-description">Choose how your assistant responds, control its tools, and manage your data.</p></div><div className="heading-orb settings-orb"><Icon name="sliders" size={27} /></div></div>
       {error && <div className="notice notice-error" role="alert">{error}</div>}
       {notice && <div className="notice notice-success" role="status">{notice}</div>}
       <div className="settings-layout">
         <form className="panel settings-panel" onSubmit={save}>
-          <div className="panel-heading"><div className="panel-icon blue">◉</div><div><h2>Assistant preferences</h2><p>Applied to new responses</p></div></div>
+          <div className="panel-heading"><div className="panel-icon blue"><Icon name="sliders" /></div><div><h2>Assistant preferences</h2><p>Applied to new responses</p></div></div>
           <label htmlFor="model-choice">AI model</label>
-          {models.length > 0 ? <select id="model-choice" value={settings.model_id || ""} onChange={(event) => setSettings((value) => ({ ...value, model_id: event.target.value || null }))}><option value="">Use the server default</option>{models.map((model) => <option key={model} value={model}>{model}</option>)}</select> : <div className="notice notice-neutral" role="note">{modelMessage || "No models are available."} Set <code>NVIDIA_API_KEY</code> on the API server to load NVIDIA models.</div>}
+          {models.length > 0 ? <select id="model-choice" value={settings.model_id || ""} onChange={(event) => setSettings((value) => ({ ...value, model_id: event.target.value || null }))}><option value="">Use the server default</option>{models.map((model) => <option key={model} value={model}>{model}</option>)}</select> : <div className="notice notice-neutral" role="note">{modelMessage || "No models are available."} Configure one or more NVIDIA API keys in the API environment or desktop provider settings to load account-accessible models.</div>}
           <label htmlFor="response-style">Response style</label>
           <select id="response-style" value={settings.response_style} onChange={(event) => setSettings((value) => ({ ...value, response_style: event.target.value as AssistantSettings["response_style"] }))}><option value="clear">Clear and balanced</option><option value="concise">Concise</option><option value="detailed">Detailed</option></select>
           <label htmlFor="timezone">Time zone for date and time tool</label>
@@ -130,7 +138,7 @@ export function SettingsPanel({ user, onSignOut, onAccountDeleted }: { user: Use
 
         <div className="settings-side-column">
           <section className="panel tool-runner">
-            <div className="panel-heading"><div className="panel-icon lavender">⌘</div><div><h2>Run a safe tool</h2><p>Inputs are validated and execution is audited.</p></div></div>
+            <div className="panel-heading"><div className="panel-icon lavender"><Icon name="terminal" /></div><div><h2>Run a safe tool</h2><p>Inputs are validated and execution is audited.</p></div></div>
             <form onSubmit={runTool}>
               <label htmlFor="tool-select">Tool</label>
               <select id="tool-select" value={toolName} onChange={(event) => { setToolName(event.target.value); setToolValue(""); setToolResult(""); }}>
@@ -139,16 +147,17 @@ export function SettingsPanel({ user, onSignOut, onAccountDeleted }: { user: Use
               {selectedTool && <p className="tool-description">{selectedTool.description}</p>}
               <label htmlFor="tool-input">{inputLabel}</label>
               <input id="tool-input" value={toolValue} onChange={(event) => setToolValue(event.target.value)} placeholder={inputPlaceholder} required={toolName !== "current_time"} />
-              <button type="submit" className="button button-dark" disabled={!selectedTool || toolBusy}>{toolBusy ? "Running…" : "Run tool"} <span>→</span></button>
+              <button type="submit" className="button button-dark" disabled={!selectedTool || toolBusy}>{toolBusy ? "Running…" : "Run tool"} <Icon name="arrowRight" size={15} /></button>
             </form>
             {toolResult && <pre className="tool-output" aria-live="polite">{toolResult}</pre>}
+            <button type="button" className="text-button compact-image-tool" aria-haspopup="dialog" onClick={onOpenImageGeneration}><Icon name="wand" size={16} />Image Generation</button>
           </section>
 
           <section className="panel account-panel">
-            <div className="panel-heading"><div className="panel-icon peach">⌑</div><div><h2>Your account</h2><p>{user.email}</p></div></div>
-            <button type="button" className="account-action" onClick={() => void exportAccount()}><span>⇩</span><span><b>Export your data</b><small>Download conversations, memories, and documents as JSON</small></span><i>→</i></button>
-            <button type="button" className="account-action" onClick={onSignOut}><span>↗</span><span><b>Log out</b><small>End your session on this browser and invalidate active sessions</small></span><i>→</i></button>
-            <button type="button" className="account-action danger-action" onClick={() => { setError(""); setDeleteOpen(true); }}><span>×</span><span><b>Delete account</b><small>Permanently remove your private data</small></span><i>→</i></button>
+            <div className="panel-heading"><div className="panel-icon peach"><Icon name="user" /></div><div><h2>Your account</h2><p>{user.email}</p></div></div>
+            <button type="button" className="account-action" onClick={() => void exportAccount()}><span><Icon name="download" /></span><span><b>Export your data</b><small>Download conversations, memories, and documents as JSON</small></span><Icon name="chevronRight" size={15} /></button>
+            <button type="button" className="account-action" onClick={onSignOut}><span><Icon name="logout" /></span><span><b>Log out</b><small>End your session on this browser and invalidate active sessions</small></span><Icon name="chevronRight" size={15} /></button>
+            <button type="button" className="account-action danger-action" onClick={() => { setError(""); setDeleteOpen(true); }}><span><Icon name="trash" /></span><span><b>Delete account</b><small>Permanently remove your private data</small></span><Icon name="chevronRight" size={15} /></button>
             {deleteOpen && <fieldset className="delete-confirmation" aria-labelledby="delete-account-heading">
               <legend id="delete-account-heading">Confirm account deletion</legend>
               <p>This permanently deletes your conversations, memories, documents, and account. Enter your password and type <strong>DELETE</strong> to continue.</p>
@@ -164,7 +173,7 @@ export function SettingsPanel({ user, onSignOut, onAccountDeleted }: { user: Use
           </section>
         </div>
       </div>
-      <div className="privacy-note"><span>⌑</span><p><strong>Integrations are not connected.</strong> Email, calendar, and web search are not active in this release.</p></div>
+      <div className="privacy-note"><Icon name="shield" /><p><strong>Integrations are not connected.</strong> Email, calendar, and web search are not active in this release.</p></div>
     </section>
   );
 }

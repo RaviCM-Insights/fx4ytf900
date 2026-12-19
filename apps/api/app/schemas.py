@@ -146,6 +146,7 @@ class MessageRead(BaseModel):
 
 class ChatInput(BaseModel):
     content: str = Field(min_length=1, max_length=20_000)
+    document_ids: list[str] = Field(default_factory=list, max_length=12)
 
     @field_validator("content")
     @classmethod
@@ -153,6 +154,13 @@ class ChatInput(BaseModel):
         value = reject_nul(value).strip()
         if not value:
             raise ValueError("Message cannot be empty")
+        return value
+
+    @field_validator("document_ids")
+    @classmethod
+    def validate_document_ids(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)) or any(not item or len(item) > 36 for item in value):
+            raise ValueError("Document attachments are invalid")
         return value
 
 

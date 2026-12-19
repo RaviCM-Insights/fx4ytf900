@@ -10,16 +10,24 @@
   <body>
     <main>
       <p class="eyebrow">PERSONAL AI ASSISTANT</p>
-      <h1>AI provider key</h1>
-      <p class="description">The NVIDIA key is encrypted with Windows secure storage on this account. It is not added to the installer or project files.</p>
+      <h1>AI provider keys</h1>
+      <p class="description">Add keys for multiple providers, one key per line. Keys are encrypted with Windows secure storage on this account and are never added to the installer or project files. Account-accessible models appear in the assistant’s model selector.</p>
       <form id="key-form">
-        <label for="api-key">NVIDIA API key</label>
-        <input id="api-key" name="api-key" type="password" autocomplete="new-password" maxlength="4096" placeholder="Paste your NVIDIA API key" required />
-        <button id="save" type="submit">Save key</button>
+        <label for="nvidia-keys">NVIDIA API keys</label>
+        <textarea id="nvidia-keys" name="nvidia-keys" rows="3" autocomplete="off" maxlength="40960" spellcheck="false" placeholder="Up to 10 keys, one per line"></textarea>
+        <label for="openai-keys">OpenAI API keys</label>
+        <textarea id="openai-keys" name="openai-keys" rows="3" autocomplete="off" maxlength="40960" spellcheck="false" placeholder="Up to 10 keys, one per line"></textarea>
+        <label for="google-keys">Google Gemini API keys</label>
+        <textarea id="google-keys" name="google-keys" rows="3" autocomplete="off" maxlength="40960" spellcheck="false" placeholder="Up to 10 keys, one per line"></textarea>
+        <label for="freellmapi-keys">FreeLLMAPI keys</label>
+        <textarea id="freellmapi-keys" name="freellmapi-keys" rows="3" autocomplete="off" maxlength="40960" spellcheck="false" placeholder="Up to 10 keys, one per line"></textarea>
+        <label for="omniroute-keys">OmniRoute API keys</label>
+        <textarea id="omniroute-keys" name="omniroute-keys" rows="3" autocomplete="off" maxlength="40960" spellcheck="false" placeholder="Up to 10 keys, one per line"></textarea>
+        <button id="save" type="submit">Save keys</button>
       </form>
-      <button id="clear" class="secondary" type="button">Remove saved key</button>
+      <button id="clear" class="secondary" type="button">Remove saved keys</button>
       <p id="status" role="status" aria-live="polite"></p>
-      <p class="footnote">Saving or removing the key restarts the local API service. Your conversations and documents remain in the app data folder.</p>
+      <p class="footnote">Saving or removing keys restarts the local API service. Your conversations and documents remain in the app data folder.</p>
     </main>
     <script src="settings-renderer.js"></script>
   </body>

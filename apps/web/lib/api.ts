@@ -31,7 +31,7 @@ function csrfToken(): string {
   return "";
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (!(init.body instanceof FormData) && init.body !== undefined) headers.set("Content-Type", "application/json");
   if (init.method && !["GET", "HEAD", "OPTIONS"].includes(init.method.toUpperCase())) {
@@ -54,6 +54,35 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(message, response.status, code);
   }
   return body as T;
+}
+
+export async function requestFile(path: string, body: unknown): Promise<Blob> {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const token = csrfToken();
+  if (token) headers.set("X-CSRF-Token", token);
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers,
+      credentials: "include",
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Cannot reach the API server. Start the API and retry.", 0);
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const detail = typeof payload === "object" && payload !== null ? payload.detail : undefined;
+    const message = typeof detail === "string" ? detail
+      : typeof detail === "object" && detail !== null && "message" in detail && typeof detail.message === "string" ? detail.message
+      : response.status >= 500 ? "The document could not be exported. Check the API logs, then retry."
+      : `Request failed (${response.status})`;
+    throw new ApiError(message, response.status, typeof detail === "object" && detail !== null && "code" in detail && typeof detail.code === "string" ? detail.code : undefined);
+  }
+  const file = await response.blob();
+  if (!file.size) throw new ApiError("The document export was empty.", response.status);
+  return file;
 }
 
 export const api = {
@@ -108,9 +137,39 @@ export const api = {
   models: () => request<{ models: string[] }>("/settings/models"),
   tools: () => request<{ tools: ToolInfo[] }>("/tools"),
   runTool: (name: string, input: Record<string, unknown>) => request<Record<string, unknown>>(`/tools/${name}`, { method: "POST", body: JSON.stringify(input) }),
+  generateImage: async (prompt: string, signal?: AbortSignal): Promise<Blob> => {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const token = csrfToken();
+    if (token) headers.set("X-CSRF-Token", token);
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}/tools/image-generation`, {
+        method: "POST",
+        headers,
+        credentials: "include",
+        body: JSON.stringify({ prompt }),
+        signal,
+      });
+    } catch {
+      throw new ApiError("Cannot reach the image-generation service. Start the API and retry.", 0);
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      const detail = typeof body === "object" && body !== null ? body.detail : undefined;
+      const message = typeof detail === "string" ? detail : typeof detail?.message === "string" ? detail.message : "Image generation failed. Retry the request.";
+      throw new ApiError(message, response.status, typeof detail === "object" && detail !== null ? detail.code : undefined);
+    }
+    const image = await response.blob();
+    if (!image.size || !["image/jpeg", "image/png", "image/webp"].includes(image.type)) {
+      throw new ApiError("The image service returned an unsupported image.", response.status);
+    }
+    return image;
+  },
   exportData: () => request<Record<string, unknown>>("/account/export"),
   deleteAccount: (password: string) => request<void>("/account", { method: "DELETE", body: JSON.stringify({ password }) }),
-  speechVoices: () => request<SpeechVoiceOptions>("/voice/voices"),
+  speechVoices: (signal?: AbortSignal) => request<SpeechVoiceOptions>("/voice/voices", { signal }),
+  voiceReply: (text: string, history: { question: string; reply: string }[], signal: AbortSignal) =>
+    request<{ reply: string }>("/voice/reply", { method: "POST", body: JSON.stringify({ text, history }), signal }),
   transcribeAudio: (audio: File, signal?: AbortSignal) => {
     const form = new FormData();
     form.set("file", audio);
@@ -121,7 +180,7 @@ export const api = {
     body: JSON.stringify({ text }),
     signal,
   }),
-  synthesizeSpeech: async (text: string, language: string, voice: string): Promise<Blob> => {
+  synthesizeSpeech: async (text: string, language: string, voice: string, signal?: AbortSignal): Promise<Blob> => {
     const headers = new Headers({ "Content-Type": "application/json" });
     const token = csrfToken();
     if (token) headers.set("X-CSRF-Token", token);
@@ -132,6 +191,7 @@ export const api = {
         headers,
         credentials: "include",
         body: JSON.stringify({ text, language, voice }),
+        signal,
       });
     } catch {
       throw new ApiError("Cannot reach the voice service. Check the API server and retry.", 0);
@@ -150,13 +210,54 @@ export const api = {
     form.set("file", file);
     return request<DocumentFile>("/documents", { method: "POST", body: form });
   },
+  convertDocumentToDocx: async (id: string): Promise<Blob> => {
+    const headers = new Headers();
+    const token = csrfToken();
+    if (token) headers.set("X-CSRF-Token", token);
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}/documents/${encodeURIComponent(id)}/convert/docx`, {
+        method: "POST",
+        headers,
+        credentials: "include",
+      });
+    } catch {
+      throw new ApiError("Cannot reach the API server. Restart the API and try again.", 0);
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new ApiError(typeof body.detail === "string" ? body.detail : `Document conversion failed (${response.status}).`, response.status);
+    }
+    return response.blob();
+  },
+  exportAnalysisDocx: async (title: string, content: string): Promise<Blob> => {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const token = csrfToken();
+    if (token) headers.set("X-CSRF-Token", token);
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}/documents/export/docx`, {
+        method: "POST",
+        headers,
+        credentials: "include",
+        body: JSON.stringify({ title, content }),
+      });
+    } catch {
+      throw new ApiError("Cannot reach the API server. Restart the API and try again.", 0);
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new ApiError(typeof body.detail === "string" ? body.detail : `Document export failed (${response.status}).`, response.status);
+    }
+    return response.blob();
+  },
 };
 
 export async function streamMessage(
   conversationId: string,
   content: string,
   handlers: { onDelta: (text: string) => void; onSources: (sources: Source[]) => void; onError: (message: string) => void },
-  options: { signal?: AbortSignal; regenerate?: boolean } = {},
+  options: { signal?: AbortSignal; regenerate?: boolean; documentIds?: string[] } = {},
 ): Promise<void> {
   const headers = new Headers({ "Content-Type": "application/json" });
   const token = csrfToken();
@@ -166,7 +267,7 @@ export async function streamMessage(
     method: "POST",
     headers,
     credentials: "include",
-    body: options.regenerate ? undefined : JSON.stringify({ content }),
+    body: options.regenerate ? undefined : JSON.stringify({ content, document_ids: options.documentIds ?? [] }),
     signal: options.signal,
   });
   if (!response.ok || !response.body) {

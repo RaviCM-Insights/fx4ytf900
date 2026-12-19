@@ -4,9 +4,12 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 
+import { Icon } from "@/components/icon";
 import { api } from "@/lib/api";
+import { useTheme } from "@/lib/use-theme";
 
 export function ResetPasswordScreen() {
+  useTheme();
   const [token, setToken] = useState("");
   const [ready, setReady] = useState(false);
   const [password, setPassword] = useState("");
@@ -17,9 +20,11 @@ export function ResetPasswordScreen() {
 
   useEffect(() => {
     const fragment = new URLSearchParams(window.location.hash.slice(1));
-    const resetToken = fragment.get("reset_token") || "";
-    setToken(resetToken);
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    const resetToken = fragment.get("reset_token");
+    if (resetToken) {
+      setToken(resetToken);
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+    }
     setReady(true);
   }, []);
 
@@ -50,8 +55,7 @@ export function ResetPasswordScreen() {
       <div className="auth-ambient ambient-one" />
       <div className="auth-ambient ambient-two" />
       <section className="auth-card">
-        <div className="brand-mark large-mark" aria-hidden="true">✳</div>
-        <p className="eyebrow">YOUR PRIVATE WORKSPACE</p>
+        <div className="auth-brand"><span className="brand-mark"><Icon name="spark" size={25} /></span>Personal AI</div>
         <h1>Choose a new password.</h1>
         <p className="auth-copy">Use at least 12 characters. You’ll need to sign in again after your password changes.</p>
         {!ready ? <p className="notice notice-neutral" role="status">Checking your reset link…</p> : message ? <>
@@ -68,12 +72,10 @@ export function ResetPasswordScreen() {
           <p className="field-hint">Use 12–256 characters and enter the same password twice.</p>
           {error && <div className="notice notice-error" role="alert">{error}</div>}
           <button className="button button-primary auth-submit" type="submit" disabled={busy}>
-            {busy ? "Updating password…" : "Update password"}<span aria-hidden="true">↗</span>
+            {busy ? "Updating password…" : "Update password"}<Icon name="arrowRight" />
           </button>
         </form>}
-        <p className="auth-footnote">Your memories are only saved when you choose to add them.</p>
       </section>
-      <div className="auth-footer">Personal AI Workspace <span>·</span> built around your data</div>
     </main>
   );
 }

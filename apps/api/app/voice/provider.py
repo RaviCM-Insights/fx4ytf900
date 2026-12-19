@@ -1,6 +1,5 @@
 
 import asyncio
-import json
 import logging
 import re
 from typing import Any
@@ -11,7 +10,6 @@ import riva.client
 
 from app.llm.provider import ProviderError
 from app.voice.audio import validate_recording
-
 
 logger = logging.getLogger(__name__)
 
