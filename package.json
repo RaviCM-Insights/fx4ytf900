@@ -1,0 +1,7 @@
+{
+  "name": "ai-self-assistance",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix apps/web run dev --"
+  }
+}

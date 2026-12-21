@@ -19,7 +19,7 @@ CONFIG_ENV_FILE = (
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=CONFIG_ENV_FILE, env_file_encoding="utf-8", extra="ignore", case_sensitive=False)
+    model_config = SettingsConfigDict(env_file=CONFIG_ENV_FILE, env_file_encoding="utf-8-sig", extra="ignore", case_sensitive=False)
 
     app_env: Literal["development", "test", "production"] = "development"
     secret_key: str = "development-only-secret-key-change-before-production-123456"
@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     omniroute_api_key: str | None = None
     omniroute_api_keys: str | None = Field(default=None, max_length=50_000)
     omniroute_base_url: str = "http://127.0.0.1:20128/v1"
+    iteracompute_api_key: str | None = None
+    iteracompute_api_keys: str | None = Field(default=None, max_length=50_000)
+    iteracompute_model: str | None = None
     nvidia_model: str | None = "meta/muse-glimmer-30b"
     nvidia_vision_model: str | None = None
     nvidia_asr_url: str = "https://71203149-d3b7-4460-8231-1be2543a1fca.invocation.api.nvcf.nvidia.com/v1/audio/transcriptions"
@@ -79,6 +82,11 @@ class Settings(BaseSettings):
 
     @property
     def default_model(self) -> str | None:
+        active = [name for name, (keys, _) in self.llm_provider_configs.items() if keys]
+        if active == ["IteraCompute"] and self.iteracompute_model:
+            return f"iteracompute::{self.iteracompute_model}"
+        if active and "NVIDIA" not in active:
+            return None
         return self.nvidia_model
 
     @property
@@ -106,6 +114,10 @@ class Settings(BaseSettings):
             "Google": (self._split_api_keys(self.google_api_keys, self.google_api_key), self.google_base_url),
             "FreeLLMAPI": (self._split_api_keys(self.freellmapi_api_keys, self.freellmapi_api_key), self.freellmapi_base_url),
             "OmniRoute": (self._split_api_keys(self.omniroute_api_keys, self.omniroute_api_key), self.omniroute_base_url),
+            "IteraCompute": (
+                self._split_api_keys(self.iteracompute_api_keys, self.iteracompute_api_key),
+                "https://api.iteracompute.com/v1",
+            ),
         }
 
     @property

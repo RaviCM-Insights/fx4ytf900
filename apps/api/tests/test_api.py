@@ -18,6 +18,23 @@ from app.main import _auth_attempts, _voice_attempts
 from app.voice.dependencies import get_speech_provider
 
 
+def test_iteracompute_dotenv(tmp_path, monkeypatch) -> None:
+    for name in settings.llm_provider_configs:
+        for suffix in ("_API_KEY", "_API_KEYS", "_MODEL"):
+            monkeypatch.delenv(name.upper() + suffix, raising=False)
+    env = tmp_path / ".env"
+    env.write_text(
+        "ITERACOMPUTE_API_KEY=single\nITERACOMPUTE_API_KEYS=a;b\nITERACOMPUTE_MODEL=test-model\n",
+        encoding="utf-8-sig",
+    )
+    configured = Settings(_env_file=env)
+    assert configured.llm_provider_configs["IteraCompute"] == (
+        ["a", "b", "single"], "https://api.iteracompute.com/v1"
+    )
+    assert configured.default_model == "iteracompute::test-model"
+    assert Settings(_env_file=None, openai_api_key="example").default_model is None
+
+
 def test_settings_normalize_multiple_nvidia_api_keys() -> None:
     configured = Settings(nvidia_api_keys="key-a; key-b\nkey-a", nvidia_api_key="key-c")
 

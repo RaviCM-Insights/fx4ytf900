@@ -217,7 +217,7 @@ class MultiPlatformProvider:
             return sorted(set(models))
         if failures:
             raise failures[0]
-        raise ProviderError("provider_not_configured", "Configure an API key for NVIDIA, OpenAI, Google, FreeLLMAPI, or OmniRoute.")
+        raise ProviderError("provider_not_configured", "Configure an API key for NVIDIA, OpenAI, Google, FreeLLMAPI, OmniRoute, or IteraCompute.")
 
     async def stream_text(
         self,

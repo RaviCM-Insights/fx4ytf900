@@ -24,7 +24,7 @@ See [docs/architecture.md](docs/architecture.md) for the component diagram, boun
 ## Requirements
 
 - Docker Desktop with Docker Compose (recommended), or Python 3.11+, Node.js 20.9+, and PostgreSQL 17 for local development.
-- An NVIDIA API key and an available model are required for real chat and voice responses. Other account and document features work without the provider key.
+- Chat requires a configured provider and an available chat model. Voice and image generation require NVIDIA. Other account and document features work without the provider key.
 - Windows PowerShell commands are shown below. Linux/macOS can use the equivalent shell commands.
 
 ## Quick start with Docker Compose
@@ -32,10 +32,12 @@ See [docs/architecture.md](docs/architecture.md) for the component diagram, boun
 From the repository root in PowerShell:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Edit `.env` and set a unique random `SECRET_KEY` (at least 32 characters). `POSTGRES_PASSWORD=assistant` is a local development default; production requires a random database password of at least 24 characters. Add credentials to server-only `NVIDIA_API_KEYS`, `OPENAI_API_KEYS`, `GOOGLE_API_KEYS`, `FREELLMAPI_API_KEYS`, and/or `OMNIROUTE_API_KEYS` (semicolon-separated pools; singular variables remain supported); do not put them in the web app environment. Keep `APP_ENV=development` for a local run.
+Edit `.env` and set a unique random `SECRET_KEY` (at least 32 characters). `POSTGRES_PASSWORD=assistant` is a local development default; production requires a random database password of at least 24 characters. Add credentials to server-only `NVIDIA_API_KEYS`, `OPENAI_API_KEYS`, `GOOGLE_API_KEYS`, `FREELLMAPI_API_KEYS`, `OMNIROUTE_API_KEYS`, or `ITERACOMPUTE_API_KEYS` (semicolon-separated pools; singular variables remain supported); do not put them in the web app environment. Keep `APP_ENV=development` for a local run.
+
+For IteraCompute, set `ITERACOMPUTE_API_KEY` in the root `.env`. Test it with `uv run gust.py` (sends one chat request). After changing keys, restart the API or run `docker compose up -d --build api` and refresh the web app. Choose a chat model in Settings. The root `npm run dev` command starts only the web app.
 
 To enable **Forgot password**, configure `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL` in the root `.env`. The app sends through authenticated STARTTLS by default on port 587; use `SMTP_USE_SSL=true` and `SMTP_STARTTLS=false` for an implicit-TLS relay. Set `APP_PUBLIC_URL` to the exact app origin used in reset emails. Password reset stays unavailable until mail delivery is configured; the API returns a setup error without checking whether the entered email belongs to an account.
 
@@ -87,6 +89,8 @@ npm run dev
 
 The web app runs at [http://localhost:3001](http://localhost:3001) in development and production.
 
+After installing the web dependencies, you can also run `npm run dev` from the repository root. This starts the web app only. Keep the API running separately on port 8000.
+
 The root `.env` is read by the API. In local development, the browser calls the same-origin `/api` proxy, which forwards to `API_INTERNAL_URL`; this avoids direct browser-to-API CORS configuration. Do not put the NVIDIA key in `apps/web/.env.local`.
 
 ## Environment variables
@@ -104,7 +108,7 @@ The root `.env` is read by the API. In local development, the browser calls the 
 | `SMTP_FROM_EMAIL` | Sender address for password reset and password-change notices | unset |
 | `SMTP_STARTTLS` / `SMTP_USE_SSL` | Select authenticated TLS mode; enable exactly one | `true` / `false` |
 | `SMTP_TIMEOUT_SECONDS` | SMTP connection and delivery timeout | `10` |
-| `NVIDIA_API_KEY(S)`, `OPENAI_API_KEY(S)`, `GOOGLE_API_KEY(S)`, `FREELLMAPI_API_KEY(S)`, `OMNIROUTE_API_KEY(S)` | Server-only keys; plural variables accept up to 10 semicolon-separated keys each. Models are listed by provider and account | unset |
+| `NVIDIA_API_KEY(S)`, `OPENAI_API_KEY(S)`, `GOOGLE_API_KEY(S)`, `FREELLMAPI_API_KEY(S)`, `OMNIROUTE_API_KEY(S)`, `ITERACOMPUTE_API_KEY(S)` | Server-only keys; plural variables accept up to 10 semicolon-separated keys each. Models are listed by provider and account | unset |
 | `FREELLMAPI_BASE_URL` | OpenAI-compatible FreeLLMAPI endpoint; defaults to local service | `http://127.0.0.1:31415/v1` |
 | `OMNIROUTE_BASE_URL` | OpenAI-compatible OmniRoute gateway | `http://127.0.0.1:20128/v1` |
 | `NVIDIA_BASE_URL` | NVIDIA API base URL | `https://integrate.api.nvidia.com/v1` |
